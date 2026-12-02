@@ -1,0 +1,31 @@
+Bootstrap: docker
+From: simonelmarino/omegafold:v3.0
+
+%labels
+    Description OmegaFold v3.0 with PyTorch 2.8.0 (CUDA 12.8) for RTX PRO 6000 Blackwell (sm_120), H100 and H200 (sm_90)
+
+%environment
+    # Keep a user's ~/.local site-packages (bound in via $HOME) from shadowing
+    # the torch in the image. This is what hid the original problem.
+    export PYTHONNOUSERSITE=1
+
+%post
+    export PYTHONNOUSERSITE=1
+    python3 -m pip install --no-cache-dir --upgrade pip
+
+    # Remove the image's old torch (sm_37-sm_86 only) and any companion
+    # packages that would break against the new torch.
+    python3 -m pip uninstall -y torch torchvision torchaudio || true
+
+    # torch 2.8 is the last release that supports Python 3.9 (the image's Python).
+    # The cu128 wheels include sm_90 and sm_120 kernels and bundle their own CUDA
+    # runtime libraries, so the host CUDA module isn't needed.
+    python3 -m pip install --no-cache-dir torch==2.8.0 \
+        --index-url https://download.pytorch.org/whl/cu128
+
+%test
+    export PYTHONNOUSERSITE=1
+    python3 - <<'EOF'
+import torch, omegafold
+print("torch", torch.__version__)
+EOF
